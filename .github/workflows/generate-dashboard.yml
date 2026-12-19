@@ -1,0 +1,45 @@
+name: Generate Kindle Dashboard
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+
+      - name: Generate dashboard images
+        run: |
+          python generate_dashboard.py
+
+      - name: Copy images to website root
+        run: |
+          cp output/dashboard-landscape.png ./dashboard-landscape.png
+          cp output/dash-landscape-kindle.png ./dash-landscape-kindle.png
+
+      - name: Commit and push updated images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/ dashboard-landscape.png dash-landscape-kindle.png
+          git diff --cached --quiet || (git commit -m "Update Kindle dashboard images" && git push)
