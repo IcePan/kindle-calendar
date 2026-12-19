@@ -287,71 +287,84 @@ body {
 </main>
 
 <script>
-const now = new Date();
+/* 1. 公历与月历 */
+(function () {
+  var now = new Date();
+  var year = now.getFullYear();
+  var month = now.getMonth();
+  var date = now.getDate();
 
-const year = now.getFullYear();
-const month = now.getMonth();
-const date = now.getDate();
+  var monthNames = [
+    "January", "February", "March", "April",
+    "May", "June", "July", "August",
+    "September", "October", "November", "December"
+  ];
 
-const monthNames = [
-  "January", "February", "March", "April",
-  "May", "June", "July", "August",
-  "September", "October", "November", "December"
-];
+  var weekdays = [
+    "Sunday", "Monday", "Tuesday", "Wednesday",
+    "Thursday", "Friday", "Saturday"
+  ];
 
-const weekdays = [
-  "Sunday", "Monday", "Tuesday", "Wednesday",
-  "Thursday", "Friday", "Saturday"
-];
+  document.getElementById("monthName").innerHTML = monthNames[month];
+  document.getElementById("dateNumber").innerHTML = date;
+  document.getElementById("weekday").innerHTML = weekdays[now.getDay()];
+  document.getElementById("calendarTitle").innerHTML =
+    year + " / " + monthNames[month];
 
-document.getElementById("monthName").textContent =
-  monthNames[month];
+  var calendar = document.getElementById("calendar");
+  var labels = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
-document.getElementById("dateNumber").textContent =
-  date;
-
-document.getElementById("weekday").textContent =
-  weekdays[now.getDay()];
-
-document.getElementById("calendarTitle").textContent =
-  year + " / " + monthNames[month];
-
-const calendar = document.getElementById("calendar");
-
-["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
-.forEach(day => {
-  const el = document.createElement("div");
-  el.className = "weekday-label";
-  el.textContent = day;
-  calendar.appendChild(el);
-});
-
-const firstDay = new Date(year, month, 1).getDay();
-const offset = (firstDay + 6) % 7;
-const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-for (let i = 0; i < offset; i++) {
-  calendar.appendChild(document.createElement("div"));
-}
-
-for (let day = 1; day <= daysInMonth; day++) {
-  const el = document.createElement("div");
-  el.className = "day";
-  el.textContent = day;
-
-  if (day === date) {
-    el.classList.add("today");
+  for (var i = 0; i < labels.length; i++) {
+    var label = document.createElement("div");
+    label.className = "weekday-label";
+    label.innerHTML = labels[i];
+    calendar.appendChild(label);
   }
 
-  calendar.appendChild(el);
-}
-</script>
+  var firstDay = new Date(year, month, 1).getDay();
+  var offset = (firstDay + 6) % 7;
+  var daysInMonth = new Date(year, month + 1, 0).getDate();
 
-<script>
-async function updateWeather() {
-  const url = "https://api.open-meteo.com/v1/forecast?latitude=39.858&longitude=116.286&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=7";
+  for (var j = 0; j < offset; j++) {
+    calendar.appendChild(document.createElement("div"));
+  }
 
-  const weatherNames = {
+  for (var day = 1; day <= daysInMonth; day++) {
+    var el = document.createElement("div");
+    el.className = "day";
+    el.innerHTML = day;
+
+    if (day === date) {
+      el.className += " today";
+    }
+
+    calendar.appendChild(el);
+  }
+})();
+
+/* 2. 农历 */
+(function () {
+  try {
+    var solar = Solar.fromDate(new Date());
+    var lunarDate = solar.getLunar();
+
+    var lunarText =
+      lunarDate.getYearInGanZhi() + "年（" +
+      lunarDate.getYearShengXiao() + "年）" +
+      lunarDate.getMonthInChinese() +
+      lunarDate.getDayInChinese();
+
+    document.getElementById("lunar").innerHTML = lunarText;
+  } catch (e) {
+    document.getElementById("lunar").innerHTML = "农历暂不可用";
+  }
+})();
+
+/* 3. 天气 */
+function updateWeather() {
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=39.858&longitude=116.286&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FShanghai&forecast_days=7";
+
+  var weatherNames = {
     0: "晴", 1: "大部晴朗", 2: "局部多云", 3: "阴",
     45: "雾", 48: "雾凇",
     51: "毛毛雨", 53: "中等毛毛雨", 55: "强毛毛雨",
@@ -361,31 +374,42 @@ async function updateWeather() {
     95: "雷暴", 96: "雷暴伴冰雹", 99: "强雷暴"
   };
 
-  try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error("Weather request failed");
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET", url, true);
+  xhr.timeout = 15000;
 
-    const data = await response.json();
-    const current = data.current;
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
 
-    document.getElementById("temperature").textContent =
-      Math.round(current.temperature_2m) + "°C";
+    if (xhr.status !== 200) {
+      document.getElementById("temperature").innerHTML = "获取失败";
+      return;
+    }
 
-    document.getElementById("condition").textContent =
-      weatherNames[current.weather_code] || "天气未知";
+    try {
+      var data = JSON.parse(xhr.responseText);
+      var current = data.current;
 
-    document.getElementById("wind").textContent =
-      current.wind_speed_10m + " km/h";
-      const temp = current.apparent_temperature;
-      const code = current.weather_code;
-      const wind = current.wind_speed_10m;
+      document.getElementById("temperature").innerHTML =
+        Math.round(current.temperature_2m) + "°C";
 
-      let advice = "";
+      document.getElementById("condition").innerHTML =
+        weatherNames[current.weather_code] || "天气未知";
 
-      if (code >= 61 && code <= 82) {
-        advice = "建议携带雨具，穿着防水外套。";
+      document.getElementById("wind").innerHTML =
+        current.wind_speed_10m + " km/h";
+
+      var temp = current.apparent_temperature;
+      var code = current.weather_code;
+      var wind = current.wind_speed_10m;
+      var advice = "";
+
+      if (code >= 95) {
+        advice = "有雷暴天气，建议减少户外活动。";
       } else if (code >= 71 && code <= 77) {
         advice = "天气寒冷，建议穿着羽绒服、保暖鞋袜。";
+      } else if (code >= 61 && code <= 82) {
+        advice = "建议携带雨具，穿着防水外套。";
       } else if (temp < 0) {
         advice = "天气严寒，建议穿厚羽绒服、围巾和手套。";
       } else if (temp < 10) {
@@ -404,102 +428,120 @@ async function updateWeather() {
         advice += " 风力较大，注意防风。";
       }
 
-      if (code >= 95) {
-        advice = "有雷暴天气，建议减少户外活动。";
+      document.getElementById("clothingAdvice").innerHTML = advice;
+
+      var daily = data.daily;
+      var weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+      var html = "";
+
+      for (var i = 0; i < daily.time.length; i++) {
+        var d = new Date(daily.time[i] + "T12:00:00");
+        var dayName = i === 0 ? "今天" : weekdays[d.getDay()];
+
+        html += '<div class="forecast-day">';
+        html += '<div>' + dayName + '</div>';
+        html += '<div class="forecast-weather">';
+        html += (weatherNames[daily.weather_code[i]] || "未知") + '</div>';
+        html += '<div class="forecast-temp">';
+        html += Math.round(daily.temperature_2m_max[i]) + '° ';
+        html += '<span style="color:#999">';
+        html += Math.round(daily.temperature_2m_min[i]) + '°';
+        html += '</span></div></div>';
       }
 
-    document.getElementById("clothingAdvice").textContent = advice;
+      document.getElementById("forecastList").innerHTML = html;
 
-    const daily = data.daily;
-    const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    } catch (e) {
+      document.getElementById("temperature").innerHTML = "数据解析失败";
+    }
+  };
 
-    document.getElementById("forecastList").innerHTML =
-      daily.time.map((date, i) => {
-        const day = new Date(date + "T12:00:00").getDay();
-        return `
-          <div class="forecast-day">
-            <div>${i === 0 ? "今天" : weekdays[day]}</div>
-            <div class="forecast-weather">
-              ${weatherNames[daily.weather_code[i]] || "未知"}
-            </div>
-            <div class="forecast-temp">
-              ${Math.round(daily.temperature_2m_max[i])}°
-              <span style="color:#999">
-                ${Math.round(daily.temperature_2m_min[i])}°
-              </span>
-            </div>
-          </div>
-        `;
-      }).join("");
+  xhr.onerror = function () {
+    document.getElementById("temperature").innerHTML = "网络不可用";
+  };
 
-  } catch (error) {
-    console.error("Weather update failed:", error);
-  }
+  xhr.ontimeout = function () {
+    document.getElementById("temperature").innerHTML = "请求超时";
+  };
+
+  xhr.send(null);
 }
 
 updateWeather();
 setInterval(updateWeather, 2 * 60 * 60 * 1000);
-</script>
-<script>
-  const solar = Solar.fromDate(new Date());
-  const lunarDate = solar.getLunar();
 
-  const lunarText =
-    lunarDate.getYearInGanZhi() + "年（" +
-    lunarDate.getYearShengXiao() + "年）" +
-    lunarDate.getMonthInChinese() +
-    lunarDate.getDayInChinese();
+/* 4. 每日随机语句 */
+function updateDailyQuote() {
+  var quoteEl = document.getElementById("dailyQuote");
+  var authorEl = document.getElementById("quoteAuthor");
 
-  document.getElementById("lunar").textContent = lunarText;
+  var today = new Date();
+  var todayKey = today.getFullYear() + "-" +
+    (today.getMonth() + 1) + "-" + today.getDate();
 
-async function updateDailyQuote() {
-  const quoteEl = document.getElementById("dailyQuote");
-  const authorEl = document.getElementById("quoteAuthor");
-
-  const today = new Date().toLocaleDateString("zh-CN", {
-    timeZone: "Asia/Shanghai"
-  });
-
-  const cached = localStorage.getItem("dailyQuoteData");
-
-  if (cached) {
-    const saved = JSON.parse(cached);
-    if (saved.date === today) {
-      quoteEl.textContent = saved.text;
-      authorEl.textContent = saved.author;
-      return;
-    }
-  }
+  var cached = null;
 
   try {
-    const response = await fetch(
-      "https://international.v1.hitokoto.cn/?c=d&c=i&c=k&c=e&encode=json&max_length=50"
-    );
+    cached = localStorage.getItem("dailyQuoteData");
+  } catch (e) {}
 
-    if (!response.ok) throw new Error("Quote request failed");
+  if (cached) {
+    try {
+      var saved = JSON.parse(cached);
+      if (saved.date === todayKey) {
+        quoteEl.innerHTML = saved.text;
+        authorEl.innerHTML = saved.author;
+        return;
+      }
+    } catch (e) {}
+  }
 
-    const data = await response.json();
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET",
+    "https://international.v1.hitokoto.cn/?c=d&c=i&c=k&c=e&encode=json&max_length=50",
+    true
+  );
+  xhr.timeout = 15000;
 
-    const result = {
-      date: today,
-      text: data.hitokoto,
-      author: "—— " + (data.from_who || data.from || "每日一言")
-    };
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
 
-    quoteEl.textContent = result.text;
-    authorEl.textContent = result.author;
+    if (xhr.status === 200) {
+      try {
+        var data = JSON.parse(xhr.responseText);
 
-    localStorage.setItem("dailyQuoteData", JSON.stringify(result));
+        var result = {
+          date: todayKey,
+          text: data.hitokoto,
+          author: "—— " + (data.from_who || data.from || "每日一言")
+        };
 
-  } catch (error) {
-    console.error("Quote update failed:", error);
-    quoteEl.textContent = "山重水复疑无路，柳暗花明又一村。";
-    authorEl.textContent = "—— 陆游";
+        quoteEl.innerHTML = result.text;
+        authorEl.innerHTML = result.author;
+
+        try {
+          localStorage.setItem("dailyQuoteData", JSON.stringify(result));
+        } catch (e) {}
+
+      } catch (e) {
+        showQuoteFallback();
+      }
+    } else {
+      showQuoteFallback();
+    }
+  };
+
+  xhr.onerror = showQuoteFallback;
+  xhr.ontimeout = showQuoteFallback;
+  xhr.send(null);
+
+  function showQuoteFallback() {
+    quoteEl.innerHTML = "山重水复疑无路，柳暗花明又一村。";
+    authorEl.innerHTML = "—— 陆游";
   }
 }
 
 updateDailyQuote();
-
 </script>
 </body>
 </html>
