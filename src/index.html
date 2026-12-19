@@ -24,11 +24,27 @@ body {
   display: grid;
   grid-template-columns: 40% 60%;
   align-items: center;
+  align-content: start;
+  row-gap: 0px;
 }
 
 .date-panel {
   padding-right: 9%;
-  border-right: 1px solid #999;
+  margin-bottom: -50px;
+}
+
+.date-panel {
+  position: relative;
+}
+
+.date-panel::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 100px;
+  width: 1px;
+  background: #999;
 }
 
 .month-name {
@@ -46,7 +62,7 @@ body {
 
 .date-main-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-width: 0;
 }
@@ -74,7 +90,7 @@ body {
 
 .weekday {
   font-size: 28px;
-  margin-bottom: 20px;
+  margin-bottom: 0;
 }
 
 .lunar {
@@ -82,8 +98,36 @@ body {
   color: #777;
 }
 
+.lunar-image-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 0;
+  position: relative;
+  top: -50px;
+}
+
+.daily-image-panel {
+  flex: 0 0 42%;
+  max-width: 42%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  top: -50px;
+}
+
+#dailyImage {
+  display: block;
+  width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+}
+
 .calendar-panel {
   padding-left: 9%;
+  align-self: start;
 }
 
 .calendar-title {
@@ -105,8 +149,8 @@ body {
   box-sizing: border-box;
   text-align: center;
   vertical-align: middle;
-  font-size: 16px;
-  margin-bottom: 12px;
+  font-size: 20px;
+  margin-bottom: 18px;
 }
 
 .weekday-label {
@@ -166,6 +210,10 @@ body {
   font-weight: 400;
   color: #333;
 }
+#condition {
+  font-size: 32px;
+  line-height: 1.2;
+}
 
 
 /* Layout adjustment */
@@ -218,11 +266,11 @@ body {
 
 .forecast-weather {
   margin: 8px 0;
-  font-size: 12px;
+  font-size: 18px;
 }
 
 .forecast-temp {
-  font-size: 13px;
+  font-size: 18px;
   color: #222;
 }
 
@@ -281,7 +329,12 @@ body {
     </div>
 
     <div class="weekday" id="weekday"></div>
-    <div class="lunar" id="lunar">农历日期 · 待接入</div>
+    <div class="lunar-image-row">
+      <div class="lunar" id="lunar">农历日期 · 待接入</div>
+      <div class="daily-image-panel">
+        <img id="dailyImage" alt="一二和布布">
+      </div>
+    </div>
   </section>
 
   <section class="calendar-panel">
@@ -320,7 +373,27 @@ body {
 
 </main>
 
+<script src="../yierbubu_kindle/manifest.js"></script>
 <script>
+/* 一二和布布：按北京时间每日轮换 */
+(function () {
+  var images = window.YIERBUBU_IMAGES || [];
+  if (!images.length) return;
+
+  var beijingNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  var today = Date.UTC(
+    beijingNow.getUTCFullYear(),
+    beijingNow.getUTCMonth(),
+    beijingNow.getUTCDate()
+  );
+  var start = Date.UTC(2026, 11, 19);
+  var dayNumber = Math.floor((today - start) / 86400000);
+  var index = ((dayNumber % images.length) + images.length) % images.length;
+
+  document.getElementById("dailyImage").src =
+    "../yierbubu_kindle/" + images[index];
+})();
+
 /* 1. 公历与月历 */
 (function () {
   var now = new Date();
@@ -408,6 +481,30 @@ function updateWeather() {
     95: "雷暴", 96: "雷暴伴冰雹", 99: "强雷暴"
   };
 
+  var weatherIcons = {
+  0: "☀",
+  1: "☀",
+  2: "◐",
+  3: "☁",
+  45: "≋",
+  48: "≋",
+  51: "☂",
+  53: "☂",
+  55: "☂",
+  61: "☂",
+  63: "☂",
+  65: "☂",
+  71: "❄",
+  73: "❄",
+  75: "❄",
+  80: "☂",
+  81: "☂",
+  82: "☂",
+  95: "ϟ",
+  96: "ϟ",
+  99: "ϟ"
+};
+
   var xhr = new XMLHttpRequest();
   xhr.open("GET", url, true);
   xhr.timeout = 15000;
@@ -428,7 +525,9 @@ function updateWeather() {
         Math.round(current.temperature_2m) + "°C";
 
       document.getElementById("condition").innerHTML =
-        weatherNames[current.weather_code] || "天气未知";
+        (weatherIcons[current.weather_code] || "·") +
+        " " +
+        (weatherNames[current.weather_code] || "天气未知");
 
       document.getElementById("wind").innerHTML =
         current.wind_speed_10m + " km/h";
@@ -475,6 +574,7 @@ function updateWeather() {
         html += '<div class="forecast-day">';
         html += '<div>' + dayName + '</div>';
         html += '<div class="forecast-weather">';
+        html += (weatherIcons[daily.weather_code[i]] || "·") + " ";
         html += (weatherNames[daily.weather_code[i]] || "未知") + '</div>';
         html += '<div class="forecast-temp">';
         html += Math.round(daily.temperature_2m_max[i]) + '° ';
