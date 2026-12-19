@@ -65,10 +65,20 @@ body {
 }
 
 .calendar {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 12px 8px;
+  display: block;
+  text-align: left;
+  font-size: 0;
+}
+
+.calendar .weekday-label,
+.calendar .day {
+  display: inline-block;
+  width: 14.285%;
+  box-sizing: border-box;
   text-align: center;
+  vertical-align: middle;
+  font-size: 16px;
+  margin-bottom: 12px;
 }
 
 .weekday-label {
