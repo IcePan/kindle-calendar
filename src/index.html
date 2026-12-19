@@ -1,12 +1,255 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kindle Calendar</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kindle Calendar</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #222;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.dashboard {
+  width: 100%;
+  min-height: 100vh;
+  padding: 6%;
+  display: grid;
+  grid-template-columns: 40% 60%;
+  align-items: center;
+}
+
+.date-panel {
+  padding-right: 9%;
+  border-right: 1px solid #999;
+}
+
+.month-name {
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: 2px;
+}
+
+.date-number {
+  font-size: clamp(110px, 15vw, 210px);
+  font-weight: 400;
+  line-height: 1.05;
+  margin: 15px 0;
+}
+
+.weekday {
+  font-size: 28px;
+  margin-bottom: 20px;
+}
+
+.lunar {
+  font-size: 18px;
+  color: #777;
+}
+
+.calendar-panel {
+  padding-left: 9%;
+}
+
+.calendar-title {
+  font-size: 36px;
+  font-weight: 400;
+  margin-bottom: 28px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 12px 8px;
+  text-align: center;
+}
+
+.weekday-label {
+  font-size: 17px;
+  color: #777;
+  padding-bottom: 15px;
+}
+
+.day {
+  font-size: 23px;
+  padding: 8px 0;
+}
+
+.today {
+  background: #222;
+  color: #fff;
+  border-radius: 50%;
+}
+
+@media (max-width: 700px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+  }
+}
+
+.weather-panel {
+  grid-column: 1 / -1;
+  border-top: 1px solid #bbb;
+  margin-top: 0;
+  padding-top: 6px;
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  align-items: center;
+  gap: 20px;
+}
+
+.weather-location {
+  font-size: 17px;
+  letter-spacing: 2px;
+  color: #777;
+}
+
+.weather-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.weather-label {
+  font-size: 14px;
+  color: #888;
+  letter-spacing: 1px;
+}
+
+.weather-value {
+  font-size: 21px;
+  font-weight: 400;
+  color: #333;
+}
+
+
+/* Layout adjustment */
+.date-number {
+  margin: 15px 0;
+}
+
+.calendar-title {
+  margin-bottom: 28px;
+}
+
+.calendar {
+  gap: 12px 8px;
+}
+
+.day {
+  padding: 8px 0;
+}
+
+.weather-panel {
+  margin-top: 0;
+  padding-top: 6px;
+  transform: translateY(-40px);
+}
+
+</style>
 </head>
+
 <body>
-  <h1>Kindle Calendar</h1>
-  <p>Project initialized successfully.</p>
+<main class="dashboard">
+
+  <section class="date-panel">
+    <div class="month-name" id="monthName"></div>
+    <div class="date-number" id="dateNumber"></div>
+    <div class="weekday" id="weekday"></div>
+    <div class="lunar">农历日期 · 待接入</div>
+  </section>
+
+  <section class="calendar-panel">
+    <div class="calendar-title" id="calendarTitle"></div>
+    <div class="calendar" id="calendar"></div>
+  </section>
+
+
+  <section class="weather-panel">
+    <div class="weather-location">BEIJING · FENGTAI</div>
+    <div class="weather-item">
+      <div class="weather-label">TEMPERATURE</div>
+      <div class="weather-value">待接入</div>
+    </div>
+    <div class="weather-item">
+      <div class="weather-label">CONDITION</div>
+      <div class="weather-value">待更新</div>
+    </div>
+    <div class="weather-item">
+      <div class="weather-label">WIND</div>
+      <div class="weather-value">待更新</div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const now = new Date();
+
+const year = now.getFullYear();
+const month = now.getMonth();
+const date = now.getDate();
+
+const monthNames = [
+  "January", "February", "March", "April",
+  "May", "June", "July", "August",
+  "September", "October", "November", "December"
+];
+
+const weekdays = [
+  "Sunday", "Monday", "Tuesday", "Wednesday",
+  "Thursday", "Friday", "Saturday"
+];
+
+document.getElementById("monthName").textContent =
+  monthNames[month];
+
+document.getElementById("dateNumber").textContent =
+  date;
+
+document.getElementById("weekday").textContent =
+  weekdays[now.getDay()];
+
+document.getElementById("calendarTitle").textContent =
+  year + " / " + monthNames[month];
+
+const calendar = document.getElementById("calendar");
+
+["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+.forEach(day => {
+  const el = document.createElement("div");
+  el.className = "weekday-label";
+  el.textContent = day;
+  calendar.appendChild(el);
+});
+
+const firstDay = new Date(year, month, 1).getDay();
+const offset = (firstDay + 6) % 7;
+const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+for (let i = 0; i < offset; i++) {
+  calendar.appendChild(document.createElement("div"));
+}
+
+for (let day = 1; day <= daysInMonth; day++) {
+  const el = document.createElement("div");
+  el.className = "day";
+  el.textContent = day;
+
+  if (day === date) {
+    el.classList.add("today");
+  }
+
+  calendar.appendChild(el);
+}
+</script>
+
 </body>
 </html>
