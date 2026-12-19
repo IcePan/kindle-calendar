@@ -209,6 +209,8 @@ body {
 }
 
 </style>
+
+<script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.9/lunar.min.js"></script>
 </head>
 
 <body>
@@ -218,7 +220,7 @@ body {
     <div class="month-name" id="monthName"></div>
     <div class="date-number" id="dateNumber"></div>
     <div class="weekday" id="weekday"></div>
-    <div class="lunar">农历日期 · 待接入</div>
+    <div class="lunar" id="lunar">农历日期 · 待接入</div>
   </section>
 
   <section class="calendar-panel">
@@ -410,6 +412,17 @@ async function updateWeather() {
 updateWeather();
 setInterval(updateWeather, 2 * 60 * 60 * 1000);
 </script>
+<script>
+  const solar = Solar.fromDate(new Date());
+  const lunarDate = solar.getLunar();
 
+  const lunarText =
+    lunarDate.getYearInGanZhi() + "年（" +
+    lunarDate.getYearShengXiao() + "年）" +
+    lunarDate.getMonthInChinese() +
+    lunarDate.getDayInChinese();
+
+  document.getElementById("lunar").textContent = lunarText;
+</script>
 </body>
 </html>
