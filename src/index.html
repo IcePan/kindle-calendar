@@ -176,15 +176,15 @@ body {
     <div class="weather-location">BEIJING · FENGTAI</div>
     <div class="weather-item">
       <div class="weather-label">TEMPERATURE</div>
-      <div class="weather-value">待接入</div>
+      <div class="weather-value" id="temperature">获取中...</div>
     </div>
     <div class="weather-item">
       <div class="weather-label">CONDITION</div>
-      <div class="weather-value">待更新</div>
+      <div class="weather-value" id="condition">获取中...</div>
     </div>
     <div class="weather-item">
       <div class="weather-label">WIND</div>
-      <div class="weather-value">待更新</div>
+      <div class="weather-value" id="wind">获取中...</div>
     </div>
   </section>
 
@@ -250,6 +250,56 @@ for (let day = 1; day <= daysInMonth; day++) {
   calendar.appendChild(el);
 }
 </script>
+<script>
+async function updateWeather() {
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=39.858&longitude=116.286&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FShanghai";
 
+  const weatherNames = {
+    0: "晴",
+    1: "大部晴朗",
+    2: "局部多云",
+    3: "阴",
+    45: "雾",
+    48: "雾凇",
+    51: "毛毛雨",
+    53: "中等毛毛雨",
+    55: "强毛毛雨",
+    61: "小雨",
+    63: "中雨",
+    65: "大雨",
+    71: "小雪",
+    73: "中雪",
+    75: "大雪",
+    80: "阵雨",
+    81: "强阵雨",
+    82: "暴雨",
+    95: "雷暴",
+    96: "雷暴伴冰雹",
+    99: "强雷暴"
+  };
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Weather request failed");
+
+    const data = await response.json();
+    const current = data.current;
+
+    document.getElementById("temperature").textContent =
+      Math.round(current.temperature_2m) + "°C";
+
+    document.getElementById("condition").textContent =
+      weatherNames[current.weather_code] || "天气未知";
+
+    document.getElementById("wind").textContent =
+      current.wind_speed_10m + " km/h";
+  } catch (error) {
+    console.error("Weather update failed:", error);
+  }
+}
+
+updateWeather();
+setInterval(updateWeather, 2 * 60 * 60 * 1000);
+</script>
 </body>
 </html>
