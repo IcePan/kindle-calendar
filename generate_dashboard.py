@@ -57,6 +57,7 @@ def main():
         if image.size != (WIDTH, HEIGHT):
             image = image.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
         rotated = image.rotate(90, expand=True)
+        rotated = rotated.convert("L")
         rotated.save(KINDLE_FILE, format="PNG", optimize=True)
 
     print("生成完成：")
