@@ -433,7 +433,7 @@ body {
   var daysInMonth = new Date(year, month + 1, 0).getDate();
 
   for (var j = 0; j < offset; j++) {
-    calendar.appendChild(document.createElement("div"));
+    var blank = document.createElement("div"); blank.className = "day"; calendar.appendChild(blank);
   }
 
   for (var day = 1; day <= daysInMonth; day++) {
