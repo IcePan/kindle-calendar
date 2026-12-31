@@ -1,0 +1,83 @@
+name: Dashboard Schedule Watchdog
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check-and-recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check latest dashboard runs and recover if stale
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import datetime
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["GH_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          api = "https://api.github.com"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+
+          def request(path, method="GET", payload=None):
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(
+                  api + path, data=data, headers=headers, method=method
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      body = response.read()
+                      return json.loads(body) if body else None
+              except urllib.error.HTTPError as exc:
+                  detail = exc.read().decode("utf-8", "replace")
+                  raise RuntimeError(f"GitHub API {exc.code}: {detail}") from exc
+
+          path = f"/repos/{repo}/actions/workflows/generate-dashboard.yml/runs?per_page=50"
+          runs = request(path)["workflow_runs"]
+          now = datetime.datetime.now(datetime.timezone.utc)
+
+          def age_minutes(run):
+              created = datetime.datetime.fromisoformat(
+                  run["created_at"].replace("Z", "+00:00")
+              )
+              return (now - created).total_seconds() / 60
+
+          latest_run = max(runs, key=lambda r: r["created_at"]) if runs else None
+          successful = [r for r in runs if r.get("conclusion") == "success"]
+          latest_success = max(successful, key=lambda r: r["created_at"]) if successful else None
+
+          success_age = age_minutes(latest_success) if latest_success else float("inf")
+          latest_age = age_minutes(latest_run) if latest_run else float("inf")
+
+          print(f"Latest successful dashboard run age: {success_age:.1f} minutes")
+          print(f"Latest dashboard run age: {latest_age:.1f} minutes")
+
+          # Recover only when no successful image generation has occurred for 150 minutes
+          # and no run was started in the last 20 minutes. The latter prevents dispatch
+          # storms while a scheduled or recovery run is queued/running.
+          if success_age >= 150 and latest_age >= 20:
+              print("Dashboard generation is stale; dispatching a recovery run.")
+              request(
+                  f"/repos/{repo}/actions/workflows/generate-dashboard.yml/dispatches",
+                  method="POST",
+                  payload={"ref": "master"},
+              )
+              print("Recovery workflow dispatch request accepted.")
+          else:
+              print("No recovery needed.")
+          PY
