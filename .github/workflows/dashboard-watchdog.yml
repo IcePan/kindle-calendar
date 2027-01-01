@@ -5,6 +5,10 @@ on:
     - cron: '*/15 * * * *'
   workflow_dispatch:
 
+concurrency:
+  group: kindle-dashboard-watchdog
+  cancel-in-progress: false
+
 permissions:
   actions: write
   contents: read
@@ -57,20 +61,22 @@ jobs:
               )
               return (now - created).total_seconds() / 60
 
-          latest_run = max(runs, key=lambda r: r["created_at"]) if runs else None
-          successful = [r for r in runs if r.get("conclusion") == "success"]
-          latest_success = max(successful, key=lambda r: r["created_at"]) if successful else None
+          active_runs = [
+              run for run in runs
+              if run.get("status") in ("queued", "in_progress")
+          ]
+          successful = [run for run in runs if run.get("conclusion") == "success"]
+          latest_success = max(successful, key=lambda run: run["created_at"]) if successful else None
 
           success_age = age_minutes(latest_success) if latest_success else float("inf")
-          latest_age = age_minutes(latest_run) if latest_run else float("inf")
-
           print(f"Latest successful dashboard run age: {success_age:.1f} minutes")
-          print(f"Latest dashboard run age: {latest_age:.1f} minutes")
+          print(f"Active dashboard runs: {len(active_runs)}")
 
-          # Recover only when no successful image generation has occurred for 150 minutes
-          # and no run was started in the last 20 minutes. The latter prevents dispatch
-          # storms while a scheduled or recovery run is queued/running.
-          if success_age >= 150 and latest_age >= 20:
+          # Do not dispatch another run while any generation is queued or running.
+          # Recover only if the last successful generation is at least 150 minutes old.
+          if active_runs:
+              print("A dashboard run is already queued or running; no recovery needed.")
+          elif success_age >= 150:
               print("Dashboard generation is stale; dispatching a recovery run.")
               request(
                   f"/repos/{repo}/actions/workflows/generate-dashboard.yml/dispatches",
